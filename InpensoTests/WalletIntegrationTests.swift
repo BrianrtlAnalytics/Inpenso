@@ -318,7 +318,7 @@ extension WalletIntegrationTests {
         XCTAssertEqual(fee.price, 1_000)
 
         let backup = try BackupService.makeBackup()
-        XCTAssertEqual(backup.formatVersion, 4)
+        XCTAssertEqual(backup.formatVersion, 5)
         let data = try BackupService.encode(backup)
         let (decoded, _) = try BackupService.readBackup(from: data, currentCurrencyCode: "IDR")
         try StorageService.clearExpenses()
@@ -328,6 +328,13 @@ extension WalletIntegrationTests {
         XCTAssertEqual(StorageService.loadLedger()?.transfers.map(\.instalmentPlanID), [plan.id])
         try BackupService.restore(decoded, mode: .replace)
         XCTAssertEqual(StorageService.loadLedger()?.instalmentPlans?.map(\.id), [plan.id])
+
+        var versionFour = backup
+        versionFour.formatVersion = 4
+        let versionFourData = try BackupService.encode(versionFour)
+        let (versionFourDecoded, _) = try BackupService.readBackup(from: versionFourData, currentCurrencyCode: "IDR")
+        XCTAssertEqual(versionFourDecoded.instalmentPlans?.map(\.id), [plan.id])
+        XCTAssertEqual(versionFourDecoded.transfers?.map(\.instalmentPlanID), [plan.id])
 
         var older = backup
         older.formatVersion = 3
