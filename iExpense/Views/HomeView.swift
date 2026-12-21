@@ -41,9 +41,8 @@ struct HomeView: View {
                     if !creditDues.isEmpty {
                         DueSoonCard(dues: creditDues)
                     }
-                    if !recurringViewModel.dueOccurrences.isEmpty || recurringViewModel.rules.isEmpty {
-                        RecurringDueCard(recurringViewModel: recurringViewModel)
-                    }
+                    // Keep recurring management accessible even when nothing is due.
+                    RecurringDueCard(recurringViewModel: recurringViewModel)
                     recentSpendingCard
                     categoryBreakdownCard
                     recentExpensesSection

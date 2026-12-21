@@ -26,7 +26,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          xcodebuild -project Inpenso.xcodeproj -scheme Inpenso -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/InpensoBuild" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO MARKETING_VERSION=1.1.0 CURRENT_PROJECT_VERSION=2 'OTHER_SWIFT_FLAGS=$(inherited) -D INPENSO_SIDELOAD' build
+          xcodebuild -project Inpenso.xcodeproj -scheme Inpenso -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/InpensoBuild" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO MARKETING_VERSION=1.1.1 CURRENT_PROJECT_VERSION=3 'OTHER_SWIFT_FLAGS=$(inherited) -D INPENSO_SIDELOAD' build
           APP="$RUNNER_TEMP/InpensoBuild/Build/Products/Release-iphoneos/Inpenso.app"
           test -f "$APP/Info.plist"
           EXECUTABLE="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$APP/Info.plist")"
