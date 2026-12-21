@@ -5,7 +5,7 @@
 
 import SwiftUI
 
-/// Lists monthly recurring rules (salary, rent, subscriptions) and edits them.
+/// Lists recurring rules (salary, rent, subscriptions) and edits them.
 struct RecurringRulesView: View {
     @ObservedObject var recurringViewModel: RecurringViewModel
     @EnvironmentObject private var settingsViewModel: SettingsViewModel
@@ -22,7 +22,7 @@ struct RecurringRulesView: View {
                             .foregroundColor(.secondary)
                         Text("No recurring transactions")
                             .font(.headline)
-                        Text("Add your salary, rent or subscriptions once. Each month they show up on Home for you to confirm.")
+                        Text("Add your salary, rent or subscriptions once. When due, they show up on Home for you to confirm.")
                             .font(.subheadline)
                             .foregroundColor(.secondary)
                             .multilineTextAlignment(.center)
@@ -92,7 +92,7 @@ struct RecurringRulesView: View {
                     .font(.subheadline)
                     .fontWeight(.medium)
                     .foregroundColor(.primary)
-                Text(rule.isActive ? "Every month on day \(rule.dayOfMonth)" : "Paused")
+                Text(rule.isActive ? rule.scheduleDescription : "Paused")
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
@@ -117,11 +117,13 @@ struct RecurringRuleEditor: View {
     @State private var rule: RecurringRule
     @State private var amountText: String
     @State private var showingDeleteConfirmation = false
+    let originalRule: RecurringRule
     let isNew: Bool
     let onSave: (RecurringRule) -> Void
     let onDelete: (RecurringRule) -> Void
 
     init(rule: RecurringRule, isNew: Bool, onSave: @escaping (RecurringRule) -> Void, onDelete: @escaping (RecurringRule) -> Void) {
+        originalRule = rule
         _rule = State(initialValue: rule)
         _amountText = State(initialValue: "")
         self.isNew = isNew
@@ -137,8 +139,57 @@ struct RecurringRuleEditor: View {
         amountInput.value(of: amountText)
     }
 
+    private var nextDay: Date {
+        let calendar = Calendar.current
+        return calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: Date())) ?? Date()
+    }
+
+    private var scheduleChanged: Bool {
+        !isNew && (
+            rule.scheduleFrequency != originalRule.scheduleFrequency ||
+            rule.dayOfMonth != originalRule.dayOfMonth ||
+            rule.secondDay != originalRule.secondDay ||
+            rule.intervalDays != originalRule.intervalDays ||
+            !Calendar.current.isDate(rule.startDate, inSameDayAs: originalRule.startDate)
+        )
+    }
+
     private var canSave: Bool {
-        !rule.title.trimmingCharacters(in: .whitespaces).isEmpty && (amountValue ?? 0) > 0
+        !rule.title.trimmingCharacters(in: .whitespaces).isEmpty &&
+            (amountValue ?? 0) > 0 &&
+            (rule.scheduleFrequency != .semimonthly || rule.dayOfMonth != rule.secondDay) &&
+            (!scheduleChanged || Calendar.current.startOfDay(for: rule.startDate) >= nextDay)
+    }
+
+    private var frequencySelection: Binding<RecurringFrequency> {
+        Binding(
+            get: { rule.scheduleFrequency },
+            set: { selected in
+                guard selected != rule.scheduleFrequency else { return }
+                rule.frequency = selected
+                if selected == .semimonthly {
+                    rule.dayOfMonth = 1
+                    rule.secondDayOfMonth = 15
+                }
+                if !isNew {
+                    rule.startDate = max(rule.startDate, nextDay)
+                }
+            }
+        )
+    }
+
+    private var scheduleHelp: String {
+        if scheduleChanged {
+            return "Select a future start date for the revised schedule so past transactions are not offered again."
+        }
+        switch rule.scheduleFrequency {
+        case .semimonthly:
+            return "Choose two different days. If a month is too short, payments use the final available days."
+        case .monthly:
+            return "In shorter months, the payment falls on the last day. Confirm due items on Home."
+        case .weekly, .biweekly, .custom, .yearly:
+            return "Starts is the first payment date. Future payments follow this interval. Confirm due items on Home."
+        }
     }
 
     var body: some View {
@@ -181,13 +232,29 @@ struct RecurringRuleEditor: View {
                 }
 
                 Section {
-                    Stepper("Day \(rule.dayOfMonth) of each month", value: $rule.dayOfMonth, in: 1...31)
+                    Picker("Frequency", selection: frequencySelection) {
+                        ForEach(RecurringFrequency.allCases) { frequency in
+                            Text(frequency.label).tag(frequency)
+                        }
+                    }
+                    if rule.scheduleFrequency == .monthly {
+                        Stepper("Day \(rule.dayOfMonth) of each month", value: $rule.dayOfMonth, in: 1...31)
+                    } else if rule.scheduleFrequency == .semimonthly {
+                        Stepper("First day: \(rule.dayOfMonth)", value: $rule.dayOfMonth, in: 1...31)
+                        Stepper("Second day: \(rule.secondDay)", value: Binding(
+                            get: { rule.secondDay },
+                            set: { rule.secondDayOfMonth = $0 }
+                        ), in: 1...31)
+                    } else if rule.scheduleFrequency == .custom {
+                        Stepper("Every \(rule.intervalDays) days", value: Binding(
+                            get: { rule.intervalDays },
+                            set: { rule.customIntervalDays = $0 }
+                        ), in: 1...365)
+                    }
                     DatePicker("Starts", selection: $rule.startDate, displayedComponents: .date)
                     Toggle("Active", isOn: $rule.isActive)
                 } footer: {
-                    Text(rule.dayOfMonth > 28
-                         ? "In months with fewer than \(rule.dayOfMonth) days, it falls on the last day of the month."
-                         : "Due items appear on Home for you to add or skip.")
+                    Text(scheduleHelp)
                 }
 
                 Section("Notes") {

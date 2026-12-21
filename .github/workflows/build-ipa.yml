@@ -1,0 +1,60 @@
+name: Build sideload IPA
+on:
+  workflow_dispatch:
+  push:
+    branches: [biweekly-income]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode 26
+        shell: bash
+        run: |
+          set -euo pipefail
+          XCODE_PATH="$(python3 -c 'import glob,re; a=glob.glob("/Applications/Xcode_26*.app"); print(max(a,key=lambda p: tuple(map(int,re.findall(r"\d+",p)))) if a else "")')"
+          if [ -n "$XCODE_PATH" ]; then
+            sudo xcode-select -s "$XCODE_PATH/Contents/Developer"
+          fi
+          xcodebuild -version
+      - name: Test recurrence and ledger logic
+        id: tests
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          SIM_ID="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for k in sorted(d, reverse=True) if "iOS" in k for x in d[k] if x["name"].startswith("iPhone") and x.get("isAvailable", True)))')"
+          xcodebuild -project Inpenso.xcodeproj -scheme Inpenso -configuration Debug -destination "platform=iOS Simulator,id=$SIM_ID" -derivedDataPath "$RUNNER_TEMP/InpensoTests" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test
+      - name: Build unsigned ARM64 iPhone application
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -project Inpenso.xcodeproj -scheme Inpenso -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/InpensoBuild" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO 'OTHER_SWIFT_FLAGS=$(inherited) -D INPENSO_SIDELOAD' build
+          APP="$RUNNER_TEMP/InpensoBuild/Build/Products/Release-iphoneos/Inpenso.app"
+          test -f "$APP/Info.plist"
+          EXECUTABLE="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$APP/Info.plist")"
+          lipo -verify_arch arm64 "$APP/$EXECUTABLE"
+          mkdir -p dist/Payload
+          ditto "$APP" dist/Payload/Inpenso.app
+          # Keep the app-only package convenient for SideStore and LiveContainer.
+          # It uses sandbox storage if the app group entitlement is unavailable.
+          rm -rf dist/Payload/Inpenso.app/PlugIns
+          (cd dist && ditto -c -k --keepParent Payload Inpenso-Biweekly.ipa)
+          unzip -tq dist/Inpenso-Biweekly.ipa
+          shasum -a 256 dist/Inpenso-Biweekly.ipa > dist/Inpenso-Biweekly.sha256
+      - name: Upload installable package for signing
+        uses: actions/upload-artifact@v4
+        with:
+          name: Inpenso-Biweekly
+          path: |
+            dist/Inpenso-Biweekly.ipa
+            dist/Inpenso-Biweekly.sha256
+          if-no-files-found: error
+      - name: Report unit test outcome
+        if: always()
+        run: echo "Unit tests outcome is ${{ steps.tests.outcome }}" >> "$GITHUB_STEP_SUMMARY"

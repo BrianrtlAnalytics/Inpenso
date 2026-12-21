@@ -49,27 +49,83 @@ enum RecurringService {
         calendar: Calendar = .current
     ) -> [RecurringOccurrence] {
         guard let earliest = calendar.date(byAdding: .month, value: -maxMonthsBack, to: now) else { return [] }
+        let firstDay = calendar.startOfDay(for: earliest)
         var result: [RecurringOccurrence] = []
 
         for rule in rules where rule.isActive {
-            let first = max(rule.startDate, earliest)
-            guard var month = calendar.date(from: calendar.dateComponents([.year, .month], from: first)) else { continue }
-            while month <= now {
-                let key = monthKey(for: month, calendar: calendar)
-                if let due = rule.dueDate(inMonthOf: month, calendar: calendar),
-                   due <= now,
-                   calendar.startOfDay(for: due) >= calendar.startOfDay(for: rule.startDate),
-                   !rule.skippedMonths.contains(key) {
-                    let occurrence = RecurringOccurrence(rule: rule, dueDate: due, monthKey: key)
-                    if !postedIDs.contains(occurrence.id) {
-                        result.append(occurrence)
-                    }
+            let anchor = calendar.startOfDay(for: rule.startDate)
+            let first = max(anchor, firstDay)
+
+            func offer(_ due: Date, key: String) {
+                guard due >= anchor, due <= now, !rule.skippedMonths.contains(key) else { return }
+                let occurrence = RecurringOccurrence(rule: rule, dueDate: due, monthKey: key)
+                if !postedIDs.contains(occurrence.id) {
+                    result.append(occurrence)
                 }
-                guard let next = calendar.date(byAdding: .month, value: 1, to: month) else { break }
-                month = next
+            }
+
+            switch rule.scheduleFrequency {
+            case .monthly, .semimonthly, .yearly:
+                guard var month = calendar.date(from: calendar.dateComponents([.year, .month], from: first)) else { continue }
+                while month <= now {
+                    let count = calendar.range(of: .day, in: .month, for: month)?.count ?? 0
+                    if count > 0 {
+                        let days: [Int]
+                        switch rule.scheduleFrequency {
+                        case .monthly:
+                            days = [rule.dayOfMonth]
+                        case .semimonthly:
+                            days = [rule.dayOfMonth, rule.secondDay]
+                        case .yearly:
+                            days = calendar.component(.month, from: month) == calendar.component(.month, from: anchor)
+                                ? [calendar.component(.day, from: anchor)] : []
+                        default:
+                            days = []
+                        }
+                        // Keep two distinct days in short months.
+                        var clamped = Set(days.map { min(count, max(1, $0)) })
+                        if rule.scheduleFrequency == .semimonthly, days.count == 2,
+                           clamped.count == 1, count > 1, let day = clamped.first {
+                            clamped.insert(day == 1 ? 2 : day - 1)
+                        }
+                        for day in clamped.sorted() {
+                            guard let due = calendar.date(byAdding: .day, value: day - 1, to: month) else { continue }
+                            let key = rule.scheduleFrequency == .monthly
+                                ? monthKey(for: due, calendar: calendar)
+                                : dayKey(for: due, calendar: calendar)
+                            // Monthly rules keep the previous whole-month lookback behavior.
+                            if rule.scheduleFrequency == .monthly || due >= firstDay {
+                                offer(due, key: key)
+                            }
+                        }
+                    }
+                    guard let next = calendar.date(byAdding: .month, value: 1, to: month), next > month else { break }
+                    month = next
+                }
+
+            case .weekly, .biweekly, .custom:
+                let interval = rule.scheduleFrequency == .weekly ? 7
+                    : rule.scheduleFrequency == .biweekly ? 14 : rule.intervalDays
+                // Anchor to the chosen payday rather than the current month. Calendar days
+                // (not fixed seconds) keep paydays aligned across daylight saving changes.
+                let elapsed = max(0, calendar.dateComponents([.day], from: anchor, to: first).day ?? 0)
+                let offset = ((elapsed + interval - 1) / interval) * interval
+                guard var due = calendar.date(byAdding: .day, value: offset, to: anchor) else { continue }
+                while due <= now {
+                    if due >= firstDay {
+                        offer(due, key: dayKey(for: due, calendar: calendar))
+                    }
+                    guard let next = calendar.date(byAdding: .day, value: interval, to: due), next > due else { break }
+                    due = next
+                }
             }
         }
         return result.sorted { $0.dueDate < $1.dueDate }
+    }
+
+    static func dayKey(for date: Date, calendar: Calendar = .current) -> String {
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
     }
 
     // MARK: - Actions

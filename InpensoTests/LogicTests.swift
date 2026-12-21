@@ -52,6 +52,77 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(occurrences.map(\.dueDate), [TestFixtures.date(2_025, 1, 1), TestFixtures.date(2_025, 2, 1)])
     }
 
+    func testBiweeklyPaydaysCrossMonthAndYearWithoutCollisions() {
+        var rule = TestFixtures.rule(startDate: TestFixtures.date(2_025, 12, 19, hour: 13), day: 19)
+        rule.frequency = .biweekly
+        let now = TestFixtures.date(2_026, 1, 31)
+        let occurrences = RecurringService.dueOccurrences(
+            rules: [rule], postedIDs: [], now: now, calendar: TestFixtures.calendar
+        )
+        XCTAssertEqual(occurrences.map(\.monthKey), ["2025-12-19", "2026-01-02", "2026-01-16", "2026-01-30"])
+        XCTAssertEqual(Set(occurrences.map(\.id)).count, 4)
+        rule.skippedMonths.insert("2026-01-16")
+        let remaining = RecurringService.dueOccurrences(
+            rules: [rule], postedIDs: [occurrences[0].id, occurrences[1].id], now: now, calendar: TestFixtures.calendar
+        )
+        XCTAssertEqual(remaining.map(\.id), [occurrences[3].id])
+    }
+
+    func testWeeklyAndCustomSchedulesUseCalendarDays() {
+        var rule = TestFixtures.rule(startDate: TestFixtures.date(2_026, 1, 1), day: 1)
+        rule.frequency = .weekly
+        let now = TestFixtures.date(2_026, 1, 25)
+        let weekly = RecurringService.dueOccurrences(
+            rules: [rule], postedIDs: [], now: now, calendar: TestFixtures.calendar
+        )
+        XCTAssertEqual(weekly.map(\.monthKey), ["2026-01-01", "2026-01-08", "2026-01-15", "2026-01-22"])
+        rule.frequency = .custom
+        rule.customIntervalDays = 10
+        let custom = RecurringService.dueOccurrences(
+            rules: [rule], postedIDs: [], now: now, calendar: TestFixtures.calendar
+        )
+        XCTAssertEqual(custom.map(\.monthKey), ["2026-01-01", "2026-01-11", "2026-01-21"])
+    }
+
+    func testSemimonthlyClampsWithoutDroppingASecondPayday() {
+        var rule = TestFixtures.rule(startDate: TestFixtures.date(2_026, 1, 1), day: 30)
+        rule.frequency = .semimonthly
+        rule.secondDayOfMonth = 31
+        let occurrences = RecurringService.dueOccurrences(
+            rules: [rule], postedIDs: [], now: TestFixtures.date(2_026, 2, 28), calendar: TestFixtures.calendar
+        )
+        XCTAssertEqual(occurrences.map(\.monthKey), ["2026-01-30", "2026-01-31", "2026-02-27", "2026-02-28"])
+    }
+
+    func testYearlyLeapDayClampsInNonLeapYear() {
+        var rule = TestFixtures.rule(startDate: TestFixtures.date(2_024, 2, 29), day: 29)
+        rule.frequency = .yearly
+        let occurrences = RecurringService.dueOccurrences(
+            rules: [rule], postedIDs: [], now: TestFixtures.date(2_025, 2, 28), calendar: TestFixtures.calendar
+        )
+        XCTAssertEqual(occurrences.map(\.monthKey), ["2024-02-29", "2025-02-28"])
+    }
+
+    func testLegacyRuleDecodesAsMonthlyAndKeepsExistingID() throws {
+        let rule = TestFixtures.rule(startDate: TestFixtures.date(2_026, 1, 1), day: 15)
+        let saved = try JSONEncoder().encode(rule)
+        let decoded = try JSONDecoder().decode(RecurringRule.self, from: saved)
+        XCTAssertNil(decoded.frequency)
+        XCTAssertEqual(decoded.scheduleFrequency, .monthly)
+        let existing = RecurringOccurrence.transactionID(ruleID: rule.id, monthKey: "2026-01")
+        let occurrences = RecurringService.dueOccurrences(
+            rules: [decoded], postedIDs: [existing], now: TestFixtures.date(2_026, 2, 15), calendar: TestFixtures.calendar
+        )
+        XCTAssertEqual(occurrences.map(\.monthKey), ["2026-02"])
+    }
+
+    func testNewRecurringRulesRoundTrip() throws {
+        var rule = TestFixtures.rule(startDate: TestFixtures.date(2_026, 1, 1), day: 1)
+        rule.frequency = .biweekly
+        rule.skippedMonths = ["2026-01-15"]
+        XCTAssertEqual(try JSONDecoder().decode(RecurringRule.self, from: JSONEncoder().encode(rule)), rule)
+    }
+
     func testPrepareForWriteReplacesStaleFeeRows() throws {
         var ledger = TestFixtures.ledger()
         var transfer = TestFixtures.transfer(in: ledger)

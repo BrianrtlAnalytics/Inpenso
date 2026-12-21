@@ -8,7 +8,8 @@ import Foundation
 /// A full, versioned snapshot of the user's data.
 struct InpensoBackup: Codable {
     /// 4 adds instalment plans and linked repayments.
-    static let currentFormatVersion = 4
+    /// 5 adds non-monthly recurrence and per-date occurrence keys.
+    static let currentFormatVersion = 5
 
     var formatVersion: Int
     var exportedAt: Date

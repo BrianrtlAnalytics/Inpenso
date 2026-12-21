@@ -129,6 +129,14 @@ struct StorageService {
         #if DEBUG
         if isUnitTestHost { return nil }
         #endif
+        #if INPENSO_SIDELOAD
+        // Free sideload signing may not grant the original shared app-group entitlement.
+        // Keep the main app functional in its own sandbox; never use a private ledger in a widget.
+        if FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupID) == nil,
+           Bundle.main.bundleURL.pathExtension == "app" {
+            return .standard
+        }
+        #endif
         return UserDefaults(suiteName: appGroupID)
     }
 
@@ -148,8 +156,16 @@ struct StorageService {
         #if DEBUG
         if isUnitTestHost { return testLedgerURL }
         #endif
-        return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupID)?
-            .appendingPathComponent("transactions.json")
+        if let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupID) {
+            return group.appendingPathComponent("transactions.json")
+        }
+        #if INPENSO_SIDELOAD
+        if Bundle.main.bundleURL.pathExtension == "app" {
+            return FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?
+                .appendingPathComponent("transactions.json")
+        }
+        #endif
+        return nil
     }
 
     static func saveExpenses(_ expenses: [Expense]) {

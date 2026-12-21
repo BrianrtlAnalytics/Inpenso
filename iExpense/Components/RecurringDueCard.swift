@@ -28,7 +28,7 @@ struct RecurringDueCard: View {
             let due = recurringViewModel.dueOccurrences
             if due.isEmpty {
                 Text(recurringViewModel.rules.isEmpty
-                     ? "Add salary, rent or subscriptions once and confirm them each month."
+                     ? "Add salary, rent or subscriptions once and confirm them when due."
                      : "Nothing due. You're up to date.")
                     .font(.subheadline)
                     .foregroundColor(.secondary)
