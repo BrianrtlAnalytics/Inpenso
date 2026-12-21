@@ -9,7 +9,8 @@ import Foundation
 struct InpensoBackup: Codable {
     /// 4 adds instalment plans and linked repayments.
     /// 5 adds non-monthly recurrence and per-date occurrence keys.
-    static let currentFormatVersion = 5
+    /// 6 adds debt profiles and statement interest metadata.
+    static let currentFormatVersion = 6
 
     var formatVersion: Int
     var exportedAt: Date

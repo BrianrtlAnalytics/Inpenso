@@ -26,7 +26,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          xcodebuild -project Inpenso.xcodeproj -scheme Inpenso -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/InpensoBuild" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO 'OTHER_SWIFT_FLAGS=$(inherited) -D INPENSO_SIDELOAD' build
+          xcodebuild -project Inpenso.xcodeproj -scheme Inpenso -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/InpensoBuild" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO MARKETING_VERSION=1.1.0 CURRENT_PROJECT_VERSION=2 'OTHER_SWIFT_FLAGS=$(inherited) -D INPENSO_SIDELOAD' build
           APP="$RUNNER_TEMP/InpensoBuild/Build/Products/Release-iphoneos/Inpenso.app"
           test -f "$APP/Info.plist"
           EXECUTABLE="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$APP/Info.plist")"
@@ -36,16 +36,16 @@ jobs:
           # Keep the app-only package convenient for SideStore and LiveContainer.
           # It uses sandbox storage if the app group entitlement is unavailable.
           rm -rf dist/Payload/Inpenso.app/PlugIns
-          (cd dist && ditto -c -k --keepParent Payload Inpenso-Biweekly.ipa)
-          unzip -tq dist/Inpenso-Biweekly.ipa
-          (cd dist && shasum -a 256 Inpenso-Biweekly.ipa > Inpenso-Biweekly.sha256)
+          (cd dist && ditto -c -k --keepParent Payload Inpenso-DebtManager.ipa)
+          unzip -tq dist/Inpenso-DebtManager.ipa
+          (cd dist && shasum -a 256 Inpenso-DebtManager.ipa > Inpenso-DebtManager.sha256)
       - name: Upload installable package for signing
         uses: actions/upload-artifact@v4
         with:
-          name: Inpenso-Biweekly
+          name: Inpenso-DebtManager
           path: |
-            dist/Inpenso-Biweekly.ipa
-            dist/Inpenso-Biweekly.sha256
+            dist/Inpenso-DebtManager.ipa
+            dist/Inpenso-DebtManager.sha256
           if-no-files-found: error
       - name: Test recurrence and ledger logic
         id: tests

@@ -47,6 +47,52 @@ enum WalletKind: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+enum DebtKind: String, Codable, CaseIterable, Identifiable {
+    case creditCard, personalLoan, autoLoan, studentLoan, mortgage, other
+    var id: Self { self }
+    var label: String {
+        switch self {
+        case .creditCard: return "Credit Card"
+        case .personalLoan: return "Personal Loan"
+        case .autoLoan: return "Auto Loan"
+        case .studentLoan: return "Student Loan"
+        case .mortgage: return "Mortgage"
+        case .other: return "Other Debt"
+        }
+    }
+}
+
+enum DebtInterestMode: String, Codable, CaseIterable, Identifiable {
+    case off, review, automatic
+    var id: Self { self }
+    var label: String {
+        switch self {
+        case .off: return "Record Actual Only"
+        case .review: return "Estimate for Review"
+        case .automatic: return "Auto-post Estimates"
+        }
+    }
+}
+
+/// Optional metadata on the existing credit wallet. Its balance still comes from the ledger.
+struct DebtProfile: Codable, Equatable, Hashable {
+    var kind: DebtKind = .creditCard
+    var annualAPR: Double?
+    var minimumPayment: Double?
+    var originalBalance: Double?
+    var interestMode: DebtInterestMode = .off
+    var interestStartDate: Date?
+    var assumePurchaseGrace: Bool = true
+    /// Processing is remembered even if a zero-interest cycle is confirmed or a charge is deleted.
+    var processedInterestCycles: Set<String> = []
+
+    var isValid: Bool {
+        (annualAPR.map { $0.isFinite && (0...1000).contains($0) } ?? true)
+            && (minimumPayment.map { $0.isFinite && $0 >= 0 } ?? true)
+            && (originalBalance.map { $0.isFinite && $0 >= 0 } ?? true)
+    }
+}
+
 /// A place money lives: cash, a bank account or an e-wallet.
 /// Balance is never stored; it is computed from the opening balance and the ledger.
 struct Wallet: Identifiable, Codable, Equatable, Hashable {
@@ -64,6 +110,8 @@ struct Wallet: Identifiable, Codable, Equatable, Hashable {
     var creditLimit: Double?
     var statementDay: Int?
     var dueDay: Int?
+    /// Optional, so existing wallets and backups remain compatible.
+    var debtProfile: DebtProfile?
 
     var color: Color { Color(hex: colorHex) ?? .accentColor }
 }

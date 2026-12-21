@@ -17,6 +17,7 @@ struct MainTabView: View {
     @EnvironmentObject private var settingsViewModel: SettingsViewModel
     @EnvironmentObject private var categoryStore: CategoryStore
     @State private var selectedTab = 0
+    @State private var interestError: String?
 
     var body: some View {
         TabView(selection: $selectedTab) {
@@ -56,6 +57,7 @@ struct MainTabView: View {
         .onAppear {
             analyticsViewModel.updateExpenses(viewModel.expenses)
             categoryStore.updateUsage(from: viewModel.expenses)
+            postAutomaticInterest()
         }
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("SwitchToExpensesTab"))) { _ in
             selectedTab = 2
@@ -72,6 +74,7 @@ struct MainTabView: View {
             if scenePhase == .active {
                 recurringViewModel.refresh()
                 walletsViewModel.refresh()
+                postAutomaticInterest()
             }
         }
         .onChange(of: viewModel.expenses) {
@@ -79,6 +82,14 @@ struct MainTabView: View {
             categoryStore.updateUsage(from: viewModel.expenses)
             walletsViewModel.refresh()
         }
+        .alert("Interest Tracking", isPresented: Binding(get: { interestError != nil }, set: { if !$0 { interestError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(interestError ?? "") }
+    }
+
+    private func postAutomaticInterest() {
+        do { try DebtService.autoPostDueInterest() }
+        catch { interestError = error.localizedDescription }
     }
 }
 

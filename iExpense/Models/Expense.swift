@@ -20,6 +20,10 @@ struct Expense: Identifiable, Codable, Equatable {
     var walletID: UUID?
     /// For a refund: the purchase it pays back. Its spending then counts against that purchase's date.
     var refundOfID: UUID?
+    /// Statement cycle (yyyy-MM) for interest posted through Debt Manager.
+    var interestCycle: String?
+    /// True until reconciled against the actual lender statement.
+    var interestEstimated: Bool?
 
     init(
         id: UUID = UUID(),
@@ -31,7 +35,9 @@ struct Expense: Identifiable, Codable, Equatable {
         categoryID: String? = nil,
         notes: String? = nil,
         walletID: UUID? = nil,
-        refundOfID: UUID? = nil
+        refundOfID: UUID? = nil,
+        interestCycle: String? = nil,
+        interestEstimated: Bool? = nil
     ) {
         self.id = id
         self.title = title
@@ -43,6 +49,8 @@ struct Expense: Identifiable, Codable, Equatable {
         self.notes = notes
         self.walletID = walletID
         self.refundOfID = refundOfID
+        self.interestCycle = interestCycle
+        self.interestEstimated = interestEstimated
     }
 
     enum CodingKeys: String, CodingKey {
@@ -56,6 +64,8 @@ struct Expense: Identifiable, Codable, Equatable {
         case notes
         case walletID
         case refundOfID
+        case interestCycle
+        case interestEstimated
     }
 
     init(from decoder: Decoder) throws {
@@ -71,6 +81,8 @@ struct Expense: Identifiable, Codable, Equatable {
         notes = try container.decodeIfPresent(String.self, forKey: .notes)
         walletID = try container.decodeIfPresent(UUID.self, forKey: .walletID)
         refundOfID = try container.decodeIfPresent(UUID.self, forKey: .refundOfID)
+        interestCycle = try container.decodeIfPresent(String.self, forKey: .interestCycle)
+        interestEstimated = try container.decodeIfPresent(Bool.self, forKey: .interestEstimated)
     }
 
     /// Effect on the wallet: inflows (income, refunds) are positive.

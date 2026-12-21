@@ -28,7 +28,12 @@ enum WalletService {
         try StorageService.updateLedger { ledger in
             if let index = ledger.wallets.firstIndex(where: { $0.id == wallet.id }) {
                 guard wallet.isArchived == ledger.wallets[index].isArchived else { throw WalletError.storageFailure }
-                ledger.wallets[index] = wallet
+                var updated = wallet
+                if wallet.kind.isCredit && ledger.wallets[index].kind.isCredit {
+                    // Profile edits go through DebtService to avoid replacing a just-processed interest cycle.
+                    updated.debtProfile = ledger.wallets[index].debtProfile
+                }
+                ledger.wallets[index] = updated
             } else {
                 guard !wallet.isArchived else { throw WalletError.unknownWallet }
                 ledger.wallets.append(wallet)

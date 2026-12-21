@@ -69,7 +69,11 @@ struct EditExpenseView: View {
 
     @State private var showingDeleteConfirmation = false
 
-    var body: some View {
+    @ViewBuilder var body: some View {
+        if let cycle = expense.interestCycle, let wallet = walletsViewModel.wallet(for: expense.walletID) {
+            DebtInterestEditor(wallet: wallet, date: expense.date, amount: expense.price, cycle: cycle,
+                fromEstimate: expense.interestEstimated == true)
+        } else {
         NavigationStack {
             ZStack {
                 Color(.systemGroupedBackground)
@@ -248,6 +252,7 @@ struct EditExpenseView: View {
                     keyboardVisible = false
                 }
             }
+        }
         }
     }
 

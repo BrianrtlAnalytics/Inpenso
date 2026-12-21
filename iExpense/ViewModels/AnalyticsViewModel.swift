@@ -127,6 +127,10 @@ class AnalyticsViewModel: ObservableObject {
         calculateAnalytics()
     }
 
+    func paymentMethodBreakdown(wallets: [Wallet]) -> PaymentMethodBreakdown {
+        DebtService.spendingBreakdown(expenses: expenses, wallets: wallets, month: selectedMonth, year: selectedYear)
+    }
+
     func calculateAnalytics() {
         let calendar = Calendar.current
 

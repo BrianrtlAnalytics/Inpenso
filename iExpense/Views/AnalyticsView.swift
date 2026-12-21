@@ -11,6 +11,7 @@ import Charts
 struct AnalyticsView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var settingsViewModel: SettingsViewModel
+    @EnvironmentObject private var walletsViewModel: WalletsViewModel
 
     @ObservedObject var analyticsViewModel: AnalyticsViewModel
     @State private var selectedTab: AnalyticsTab = .overview
@@ -98,6 +99,11 @@ struct AnalyticsView: View {
                 .buttonStyle(.bordered)
             }
             
+            PaymentMethodBreakdownView(
+                breakdown: analyticsViewModel.paymentMethodBreakdown(wallets: walletsViewModel.wallets),
+                currencyCode: currencyCode
+            )
+
             // Daily Spending Graph
             DailySpendingChartView(
                 dailySpending: analyticsViewModel.dailySpending.map { spending in
@@ -325,4 +331,5 @@ struct AnalyticsView: View {
     AnalyticsView(analyticsViewModel: AnalyticsViewModel(expenses: []))
         .environmentObject(SettingsViewModel())
         .environmentObject(CategoryStore())
+        .environmentObject(WalletsViewModel())
 }

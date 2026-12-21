@@ -62,7 +62,8 @@ struct WalletLedger: Codable {
         for wallet in wallets {
             guard wallet.creditLimit.map({ $0.isFinite && $0 >= 0 }) ?? true,
                   wallet.statementDay.map({ (1...31).contains($0) }) ?? true,
-                  wallet.dueDay.map({ (1...31).contains($0) }) ?? true
+                  wallet.dueDay.map({ (1...31).contains($0) }) ?? true,
+                  wallet.debtProfile?.isValid ?? true
             else { throw WalletError.invalidAmount }
         }
         var plansByID: [UUID: InstalmentPlan] = [:]

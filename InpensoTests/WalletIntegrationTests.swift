@@ -318,7 +318,7 @@ extension WalletIntegrationTests {
         XCTAssertEqual(fee.price, 1_000)
 
         let backup = try BackupService.makeBackup()
-        XCTAssertEqual(backup.formatVersion, 5)
+        XCTAssertEqual(backup.formatVersion, 6)
         let data = try BackupService.encode(backup)
         let (decoded, _) = try BackupService.readBackup(from: data, currentCurrencyCode: "IDR")
         try StorageService.clearExpenses()

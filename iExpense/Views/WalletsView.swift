@@ -84,6 +84,12 @@ struct WalletsView: View {
                     totalsHeader
                         .padding(.vertical, 6)
 
+                    NavigationLink {
+                        DebtManagerView(walletsViewModel: walletsViewModel, expenseViewModel: expenseViewModel)
+                    } label: {
+                        Label("Debt Manager", systemImage: "chart.line.downtrend.xyaxis")
+                    }
+
                     Button {
                         showingTransfer = true
                     } label: {
@@ -111,7 +117,7 @@ struct WalletsView: View {
                     } header: {
                         Text("Credit")
                     } footer: {
-                        Text("Cards and paylater. Purchases count as spending; paying the bill is a transfer.")
+                        Text("Cards, loans and paylater. Purchases count as spending; paying the bill is a transfer.")
                     }
                 }
 
@@ -254,7 +260,7 @@ struct WalletsView: View {
                                 .background(Capsule().fill(Color.accentColor.opacity(0.15)))
                         }
                     }
-                    Text(wallet.kind.displayName)
+                    Text(wallet.debtProfile?.kind.label ?? wallet.kind.displayName)
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
@@ -358,7 +364,7 @@ struct WalletEditor: View {
                     }
                 } footer: {
                     if wallet.kind.isCredit {
-                        Text("What you owed on this card or paylater account at the start of that day, as a positive amount.")
+                        Text("What you owed on this card or loan at the start of that day, as a positive amount. Configure APR and minimums in Debt Manager after saving.")
                     } else {
                         Text(wallet.openingDate == nil
                              ? "The amount in this wallet before your first recorded transaction."
@@ -415,6 +421,7 @@ struct WalletEditor: View {
             saved.creditLimit = nil
             saved.statementDay = nil
             saved.dueDay = nil
+            saved.debtProfile = nil
         }
         do {
             try onSave(saved)

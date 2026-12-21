@@ -16,6 +16,7 @@ struct WalletDetailView: View {
     @State private var showingTransfer = false
     @State private var showingSetBalance = false
     @State private var showingPayBill = false
+    @State private var showingDebtSettings = false
     @State private var payingPlan: InstalmentPlan?
     @State private var errorMessage: String?
 
@@ -43,6 +44,15 @@ struct WalletDetailView: View {
         return List {
             if wallet.kind.isCredit {
                 creditSummary(wallet)
+                Section("Debt Details") {
+                    if let apr = wallet.debtProfile?.annualAPR {
+                        LabeledContent("APR", value: "\(apr.formatted(.number.precision(.fractionLength(0...2))))%")
+                    }
+                    if let min = wallet.debtProfile?.minimumPayment {
+                        LabeledContent("Minimum payment") { Text(min, format: .currency(code: currency)) }
+                    }
+                    Button("Configure Debt") { showingDebtSettings = true }
+                }
                 instalmentsSection(wallet)
             } else {
                 balanceSection(wallet, balance: balance)
@@ -79,6 +89,9 @@ struct WalletDetailView: View {
         }
         .sheet(item: $editingWallet) { wallet in
             WalletEditor(wallet: wallet, isNew: false, onSave: { try walletsViewModel.save($0) })
+        }
+        .sheet(isPresented: $showingDebtSettings) {
+            DebtSettingsEditor(wallet: wallet, owed: walletsViewModel.owed(for: wallet))
         }
         .sheet(isPresented: $showingSetBalance) {
             SetBalanceSheet(wallet: wallet, currentBalance: balance) {
